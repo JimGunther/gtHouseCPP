@@ -6,8 +6,8 @@
 /*********************************************************************************************************************************
 * theDB.cpp: support CPP file for Sentinel project. Handles the Functionality of data transfer using SQL between the code and
 * the Sentinel database
-* Version 0.8
-* Last updated 08/09/2026 12:30
+* Version 0.9
+* Last updated 26/11/2026 20:26
 * Author: Jim Gunther
 *********************************************************************************************************************************/
 
@@ -300,7 +300,8 @@ std::vector<mthVisitor> theDB::monthVisitors() {
 		mthVisitor mv;
 		mv.fullName = std::string(row[0]);
 		mv.id = atoi(row[1]);
-		mv.fobuid = std::string(row[2]);
+		if (row[2] == NULL) mv.fobuid = std::string("NULL"); // CHANGED 26/11/2026
+		else mv.fobuid = std::string(row[2]);
 		mv.startTime = std::string(row[3]);
 		mvs.push_back(mv);
 	}
