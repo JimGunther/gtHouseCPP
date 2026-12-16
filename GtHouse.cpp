@@ -16,13 +16,13 @@
 /*********************************************************************************************************************************
 * GtHouse.cpp main CPP file for Sentinel project. Acts as intermediary between Sentry RFID terminals (using Wifi/MQTT) and the
 * Sentinel database, running on the same RPi on the MariaDB database server: now with added support for machines!
-* Version 0.92
-* Last updated 08/09/2026 12:31
+* Version 0.93
+* Last updated 16/12/2026 16:01
 * Author: Jim Gunther
 *********************************************************************************************************************************/
 // Global variables (?)
 const std::string SVR_URI = "mqtt://localhost:1883";
-const std::string CLIENT_ID = "SentinelPi";
+const std::string CLIENT_ID = "SentinelCPP";
 const std::string TOPIC1("MiS/RFID/+/IN");
 const std::string TOPIC2("MiS/MACH/RFID/+");
 const int QOS = 0;
@@ -131,6 +131,8 @@ class callback : public virtual mqtt::callback, public virtual mqtt::iaction_lis
 		cli_.subscribe("MiS/MACH/RFID_1", QOS, nullptr, subListener_);
 		cli_.subscribe("MiS/RFID_2/IN", QOS, nullptr, subListener_);
 		cli_.subscribe("MiS/MACH/RFID_2", QOS, nullptr, subListener_);
+		cli_.subscribe("MiS/RFID_3/IN", QOS, nullptr, subListener_);
+		cli_.subscribe("MiS/MACH/RFID_3", QOS, nullptr, subListener_);
 		cli_.subscribe("MiS/RFID_4/IN", QOS, nullptr, subListener_);
 		cli_.subscribe("MiS/MACH/RFID_4", QOS, nullptr, subListener_);
 		cli_.subscribe("MiS/RFID_5/IN", QOS, nullptr, subListener_);
@@ -154,15 +156,19 @@ class callback : public virtual mqtt::callback, public virtual mqtt::iaction_lis
     // Callback for when a message arrives.
     void message_arrived(mqtt::const_message_ptr msg) override
     {
-        std::cout << "\nMessage arrived" << std::endl;
+        int x;
+		std::cout << "\nMessage arrived" << std::endl;
 		inTopic = msg->get_topic().substr(4); // Removes "MiS/"
 		icMessText = msg->to_string();
         std::cout << "\ttopic: '" << inTopic << "'" << std::endl;
-        std::cout << "\tpayload: '" << icMessText << std::endl;
+        std::cout << "\tpayload: '" << icMessText << "'" << std::endl;
 		std::string topicType = inTopic.substr(0, 4);
 		if (topicType == "MACH") machTouched = true;
 		else touchReceived = true;
-		sender = stoi(msg->get_topic().substr(5, 1));
+		if (machTouched) x = 10;
+		else x = 5;
+		std::cout << "\tsender: " << inTopic.substr(x, 1) << std::endl;
+		sender = stoi(inTopic.substr(x, 1));
     }
 
     void delivery_complete(mqtt::delivery_token_ptr token) override {}
