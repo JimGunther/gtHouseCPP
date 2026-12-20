@@ -7,6 +7,7 @@
 #include <map>
 #include <thread>
 #include <cstdlib>
+#include <iomanip>
 #include <mqtt/async_client.h>
 
 #include "config.h"
@@ -16,8 +17,8 @@
 /*********************************************************************************************************************************
 * GtHouse.cpp main CPP file for Sentinel project. Acts as intermediary between Sentry RFID terminals (using Wifi/MQTT) and the
 * Sentinel database, running on the same RPi on the MariaDB database server: now with added support for machines!
-* Version 0.93
-* Last updated 16/12/2026 16:01
+* Version 0.95
+* Last updated 20/12/2026 17:49
 * Author: Jim Gunther
 *********************************************************************************************************************************/
 // Global variables (?)
@@ -310,6 +311,77 @@ void handleIncomingTouch(mqtt::async_client& cli) {
     postStuff(cli, outTopic, reply); // always reply to RFID (even if adding to fob store)
 }
 
+void padTo(std::string &str, const size_t num)
+{
+    if(num > str.size())
+        str.insert(0, num - str.size(), ' ');
+}
+
+void dailyReport() {
+    //dailyReport(): creates text file of daily visitors and those who didn't log out
+    //parameters: none
+    //returns: void
+    
+	std::cout << "Daily Report start" << std::endl;	// TEMP!
+	// First, construct name of file to create
+    std::string dir = "/home/MIS/Reports/Sentinel/";
+	std::time_t ttNow = std::time(0);
+	struct tm* dt = gmtime(&ttNow);
+	char buf[20];
+    strftime(buf, 20, "%Y-%m-%d", dt);
+    std::string fName = dir + "D" + std::string(buf) + ".txt";
+
+    // Now, open new file and write to it
+    std::ofstream f(fName);
+	//std::cout << "Daily Report file opened" << std::endl;	// TEMP!
+
+    f << "Men In Sheds Bedford: Daily Report for " << std::string(buf) << std::endl;
+    f << "=================================================\n\n" << std::endl;
+    f << "Visitors Today:" << std::endl;
+    f << "Name-------------ID-In----Out--------------------\n" << std::endl;
+    std::vector<visitor> visitors = db.listTodaysAll();
+    for (visitor v : visitors) {
+		std::string fn = v.fullName;
+		std::string sID = std::to_string(v.id);
+		//padTo(fn, 16);
+		padTo(sID, 3);
+        f << std::left << std::setw(16) << fn << sID << " " << v.startTime.substr(11, 5) << " " << v.endTime.substr(11, 5) << std::endl;
+	}
+    f << "\n\n" << std::endl;
+	//std::cout << "Daily Report visitors done" << std::endl;	// TEMP!
+    f << "Auto Checkouts Today:" << std::endl;
+    f << "Name--------------------------------------------\n";
+    std::vector<std::string> forcees = db.listTodaysForcees();
+    for (std::string fe : forcees) {
+        f << fe << std::endl;
+	}
+    f << "\n\n";
+	//std::cout << "Daily Report auto checkouts done" << std::endl;	// TEMP!
+    f << "People with Day Fobs:" << std::endl;
+    f << "FobID--Name--------------------------------------\n" << std::endl;
+    std::vector<dayFobber> dayFobbers = db.dayFobbers();
+    for (dayFobber df : dayFobbers) {
+        f << df.fobuid << " " << df.fullName << std::endl;
+	}
+    f << "\n\n" << std::endl;
+	char dateBuf[40];
+	strftime(dateBuf, 40, "%A, %d %B %Y %H:%M", dt);
+    f << "Report created " << std::string(dateBuf) << std::endl;
+    f.close();
+	std::cout << "Daily Report ended successfully" << std::endl;	// TEMP!
+}
+
+void checkDaily() { //runs dailyReport() at the set time
+    //checkDaily(): now just runs daily report
+    //parameters: none
+    //returns: void, but calls dailyReport method just before return
+	std::time_t ttNow = std::time(0);
+	struct tm* dt = gmtime(&ttNow);
+    int currHour = dt->tm_hour;
+    if ((currHour != prevHour) && (currHour == FORCEE_HR)) dailyReport();
+    prevHour = currHour;
+}
+
 void monthlyReport(){
     //monthlyReport(): creates a report as CSV file of daily attenders in calendar format
     //parameters: none (but code assumes it is run on 1st of each month)
@@ -518,6 +590,7 @@ bool setup() {
 void loopGH(mqtt::async_client& cli) {
     while (true) {
         handleIncomingTouch(cli);
+		checkDaily();
         checkMonthly();
         checkForCommands(cli);
         checkForMessages(cli);

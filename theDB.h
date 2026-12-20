@@ -10,8 +10,8 @@
 /***********************************************************************************************
 * theDB.h: header file for theDB class                                                         *
 *                                                                                              *
-* Version: 0.6                                                                                 *
-* Last updated: 07/09/2026 10:27                                                               *
+* Version: 0.8                                                                                 *
+* Last updated: 20/12/2026 12:54                                                               *
 * Author: Jim Gunther                                                                          *
 *                                                                                              *
 ***********************************************************************************************/
@@ -27,6 +27,9 @@ public:
 	std::string fobFromNo(int memNo);
 	bool logMessage(std::string text);
 	bool addFob(std::string uid);
+	std::vector<visitor> listTodaysAll();
+	std::vector<std::string> listTodaysForcees();
+	std::vector<dayFobber> dayFobbers();
 	std::vector<mthVisit> monthlyVisits();
 	shedder matchShedder(std::string fobUIDString);
 	bool mtExists(int memID, int mchNo);

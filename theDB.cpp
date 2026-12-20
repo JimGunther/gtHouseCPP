@@ -6,8 +6,8 @@
 /*********************************************************************************************************************************
 * theDB.cpp: support CPP file for Sentinel project. Handles the Functionality of data transfer using SQL between the code and
 * the Sentinel database
-* Version 0.9
-* Last updated 26/11/2026 20:26
+* Version 0.1
+* Last updated 19/12/2026 17:50
 * Author: Jim Gunther
 *********************************************************************************************************************************/
 
@@ -151,7 +151,7 @@ bool theDB::addVisit(int memID) {
     //parameter: shedder ID : int
     //returns: bool: true if successfully added, else false
     std::string sql = "INSERT INTO Visits (StartTime, ShedderID) VALUES (NOW(), " + std::to_string(memID) + ")";
-	std::cout << sql << std::endl;
+	//std::cout << sql << std::endl;
     return changeData(sql, true);
 }
 
@@ -162,7 +162,7 @@ bool theDB::addExit(int memID) {
     //memID: int; shedder's unique ID (NOT fob UID)
     //returns: bool: True if successfully updated, False otherwise
     std::string sql = "UPDATE Visits SET EndTime = NOW() WHERE ShedderID = " + std::to_string(memID) + " AND EndTime IS NULL";
-	std::cout << sql << std::endl;
+	//std::cout << sql << std::endl;
     return changeData(sql, true);
 }
 
@@ -211,11 +211,69 @@ bool theDB::addFob(std::string uid) {
     else return false;
 }
 
-// 10. procedure for generating data for monthly report (count of visits by day) : runs on 1st of month only!
+// 10. List today's visitors for report
+std::vector<visitor> theDB::listTodaysAll() {
+    //listTodaysAll(): returns list (by name) of shedders in today
+    //parameters: none
+    //returns: list of visitor stuctstuples: (given name, surname)
+    std::vector<visitor> visitors;
+    std::string sql = "SELECT GivenName, Surname, Id, Visits.StartTime, Visits.EndTime FROM Shedders INNER JOIN Visits On Shedders.Id = Visits.ShedderID WHERE Visits.StartTime > DATE_SUB(NOW(), INTERVAL 16 HOUR) ORDER BY Surname, GivenName";
+	if (!openConnection()) return visitors; // empty vector at this stage
+	if (!preFetch(sql, false)) return visitors;
+	MYSQL_ROW row;
+	while(row = mysql_fetch_row(_result)) {
+		visitor v;
+		v.fullName = std::string(row[0]) + " " + std::string(row[1]);
+		v.id = atoi(row[2]);
+		v.startTime = std::string(row[3]);
+		if (row[4] == NULL) v.endTime = std::string("--:--");
+		else v.endTime = std::string(row[4]);
+		visitors.push_back(v);
+	}
+    return visitors;
+}
+    
+// 11. List today's forced exits for report
+std::vector<std::string> theDB::listTodaysForcees() {
+    //listTodaysForcees(): lists those still not logged out today
+    //parameters: none
+    //returns: list of strings(full name)
+    std::vector<std::string> forcees;
+    std::string sql = "SELECT GivenName, Surname FROM Shedders INNER JOIN Visits on Shedders.ID = Visits.ShedderID WHERE (Visits.StartTime > DATE_SUB(NOW(), INTERVAL 16 HOUR)) AND (Visits.EndTime IS NULL) ORDER BY Surname, GivenName";
+	if (!openConnection()) return forcees; // empty vector at this stage
+	if (!preFetch(sql, false)) return forcees;
+	MYSQL_ROW row;
+	while (row = mysql_fetch_row(_result)) {
+		std::string nm = std::string(row[0]) + " " + std::string(row[1]);
+		forcees.push_back(nm);
+	}
+    return forcees;
+}
+
+// 11a. procedure to list "DayFobbers" for daily report
+std::vector<dayFobber> theDB::dayFobbers() {   
+    //dayFobbers(): list those who forgot their fobs and use a "day fob"
+    //parameters: none
+    //returns: list of dayFobber structs
+	std::vector<dayFobber> dayFobbers;
+    std::string sql = "SELECT CONCAT(GivenName, ' ', Surname) AS FullName, FobUID FROM Shedders WHERE PrmUID IS NOT NULL ORDER BY Surname, GivenName";
+	if (!openConnection()) return dayFobbers; // empty vector at this stage
+	if (!preFetch(sql, false)) return dayFobbers;
+	MYSQL_ROW row;
+	while (row = mysql_fetch_row(_result)) {
+		dayFobber df;
+		df.fullName = std::string(row[0]);
+		df.fobuid = std::string(row[1]);
+		dayFobbers.push_back(df);
+	}
+    return dayFobbers;
+}
+    
+// 12. procedure for generating data for monthly report (count of visits by day) : runs on 1st of month only!
 std::vector<mthVisit> theDB::monthlyVisits() {
     //monthlyVisits(): produces monthly stats in a list for conversion to CSV data
     //parameters: none
-    //returns: list of tuples (visitor count, date)
+    //returns: list of mthVisit structs (visitor count, date)
 	std::vector<mthVisit> mvs;
     std::string sql = "SELECT COUNT(StartTime), DAY(StartTime) as DoM FROM Visits WHERE StartTime > DATE_SUB(NOW(), INTERVAL 1 MONTH) GROUP BY DoM";
 	if (!openConnection()) return mvs; // empty vector at this stage
@@ -233,7 +291,7 @@ std::vector<mthVisit> theDB::monthlyVisits() {
     return mvs;
 }    
 
-//11. procedure for listing terminals
+//13. procedure for listing terminals
     
 std::vector<sentry> theDB::listTerminals() {
     //listTerminals(): produces list of terminal names as two-item tuples (name, LCDtext)
@@ -260,7 +318,7 @@ std::vector<sentry> theDB::listTerminals() {
     return rfids;
 }
 
-// 12. procedure to reset the Commd field in Terminals table
+// 14. procedure to reset the Commd field in Terminals table
 bool theDB::resetCommand() {
     //resetCommand(): resets Terminal command after notifying RFID
     //parameters: none
@@ -269,7 +327,7 @@ bool theDB::resetCommand() {
     return changeData(sql, false);
 }
     
-// 13. procedure for checking if fob UID is in use
+// 15. procedure for checking if fob UID is in use
 bool theDB::isAPerm(std::string fobUID) {
     //isAPerm: checks if uid is in use in PrmUID column of Shedders table
     //parameter: fobUID: str: fobUID to check
@@ -283,7 +341,7 @@ bool theDB::isAPerm(std::string fobUID) {
     return (nFields > 0);
 }
 
-// 14. procedure to get monthly visitors data
+// 16. procedure to get monthly visitors data
 std::vector<mthVisitor> theDB::monthVisitors() {
     //monthVisitors() list with names of all visitors in the past month
     //parameters: none
